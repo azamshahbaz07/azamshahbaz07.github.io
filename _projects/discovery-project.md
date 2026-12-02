@@ -35,6 +35,15 @@ I wrote the design in Verilog. It's three modules, about 190 lines in total:
 - **Four modes.** Identity, Gaussian blur, sharpen, and Sobel edge detection. For Sobel, I used \|Gx\| + \|Gy\| so there's no square root.
 - **Backpressure.** The input and output use a valid/ready handshake. If the next stage isn't ready for a pixel, the whole pipeline pauses and nothing gets lost.
 
+### What the filters actually do
+
+All four filters work the same way. For each pixel, the circuit looks at it and its 8 neighbors, multiplies each one by a weight, and adds them up. The weights are what make each filter different.
+
+- **Identity:** passes the pixel through unchanged. It's a simple way to check that the pipeline moves pixels correctly, without any math involved.
+- **Gaussian blur:** averages each pixel with its neighbors. The center gets the most weight (4), the sides less (2), and the corners the least (1), then the total is divided by 16. This smooths out noise and softens edges.
+- **Sharpen:** takes 5 times the center pixel and subtracts its 4 direct neighbors. In flat areas these cancel out and the pixel stays the same, but where the brightness changes, the difference gets bigger, so edges and details stand out. It also makes noise more visible, which you can see in the results above.
+- **Sobel edge detection:** measures how quickly the brightness changes from left to right (Gx) and from top to bottom (Gy). Flat areas come out black and edges come out white, so the result is an outline of the shapes. The exact edge strength would be √(Gx² + Gy²), but \|Gx\| + \|Gy\| looks almost the same and avoids a square root in hardware.
+
 To check the design, I wrote a reference model in Python with NumPy. It does the same filters straight from the math, and I wrote it differently from the hardware on purpose, so the two wouldn't share the same mistakes. A testbench sends images through the simulated circuit, and a script compares every output pixel to the model.
 
 ## Successes and Failures
