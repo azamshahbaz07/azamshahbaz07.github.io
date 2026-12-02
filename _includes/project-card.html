@@ -1,5 +1,5 @@
 <a class="card" href="{{ include.p.url | relative_url }}">
-  {% if include.p.image %}<img src="{{ include.p.image | relative_url }}" alt="{{ include.p.image_alt }}" loading="lazy">{% endif %}
+  {% assign thumb = include.p.thumb | default: include.p.image %}{% if thumb %}<img src="{{ thumb | relative_url }}" alt="{{ include.p.image_alt }}" loading="lazy">{% endif %}
   <div class="card-body">
     {% if include.p.badge %}<span class="badge">{{ include.p.badge }}</span>{% endif %}
     <h3>{{ include.p.title }}</h3>
