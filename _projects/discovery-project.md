@@ -83,6 +83,11 @@ The main limitation is that I've only run this in simulation. I haven't put it o
 
 The whole filter uses only a small part of a cheap FPGA. Once the pipeline fills up, it keeps pace with the incoming pixels.
 
+<figure>
+  <img src="{{ '/assets/img/my-photo-filters.png' | relative_url }}" alt="A photo of a steel water bottle on a desk, shown as the input and after Gaussian blur, sharpen, and Sobel edge detection" loading="lazy">
+  <figcaption>A photo I took, run through my hardware simulation (288×384). All four modes match the Python model exactly.</figcaption>
+</figure>
+
 ## ECE Skills Gained
 
 - **Verilog design:** pipelining, register timing, and fixed-point math with signed values and clamping.
