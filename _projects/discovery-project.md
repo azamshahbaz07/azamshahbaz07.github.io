@@ -9,14 +9,16 @@ stack: [Verilog, Icarus Verilog, Yosys, Python, NumPy, iCE40 FPGA]
 image: /assets/img/filter-results.png
 thumb: /assets/img/filter-sobel.png
 image_alt: "Test image and three outputs from the simulated hardware: Gaussian blur, sharpen, and Sobel edge detection"
-image_caption: "Real output from my hardware simulation: the input scene and the Gaussian, sharpen, and Sobel results. Every pixel matches the Python reference model."
+image_caption: "Real output from my hardware simulation: the input image, then the Gaussian, sharpen, and Sobel results. Every pixel matches my Python model."
 ---
 
 ## The Idea
 
-In the Intelligent Biomechanics Lab I spent months running classical image processing (thresholding, morphology, contour analysis) on more than 13,000 video frames in Python. It worked, but it was slow, and it made me wonder how cameras and vision chips do the same math in real time. My pitch for this project was to take one of those operations, a 3×3 image filter, and build it **as hardware**: a circuit that accepts one pixel every clock cycle and outputs a filtered pixel every clock cycle, with no frame stored in memory.
+In the Intelligent Biomechanics Lab, I spent months running image processing in Python (thresholding, morphology, contour analysis) on more than 13,000 video frames. It worked, but it was slow, and it got me wondering how cameras and vision chips do the same math in real time.
 
-It also fit my ECE Roadmap. Low-latency hardware is where I want to work, and FPGA design was the biggest gap on my list.
+So for this project, I took one of those operations, a 3×3 image filter, and built it as hardware. The circuit takes in one pixel every clock cycle and puts out one filtered pixel every clock cycle, without ever storing the whole image.
+
+It also fits my ECE Roadmap. I want to work on low-latency hardware, and FPGA design was the biggest gap in my skills.
 
 ## The Process
 
@@ -25,59 +27,59 @@ It also fit my ECE Roadmap. Low-latency hardware is where I want to work, and FP
   <figcaption>The five-stage pipeline I designed (diagram I made)</figcaption>
 </figure>
 
-I wrote the design in Verilog as three modules, about 190 lines of RTL in total:
+I wrote the design in Verilog. It's three modules, about 190 lines in total:
 
-- **Line buffers.** A 3×3 filter needs the pixels above the current one, but storing a whole image is expensive. I store only the **two previous rows**, in memories that synthesize to FPGA block RAM.
-- **3×3 window.** Nine registers slide across the image so that every cycle the circuit sees a full neighborhood of pixels.
-- **Math without multipliers.** Every kernel weight (1, 2, 4, 5) is built from shifts and adds, so the design needs no hardware multipliers. The Gaussian blur and Sobel edge detector share the same partial sums.
-- **Four modes.** Identity, Gaussian blur, sharpen, and Sobel edge detection (\|Gx\| + \|Gy\|, which avoids a square root).
-- **Backpressure.** The input and output use a valid/ready handshake. If whatever reads the output isn't ready, the entire pipeline freezes and nothing is lost.
+- **Line buffers.** To filter a pixel, you need the pixels above it. Storing the whole image would take a lot of memory, so I only keep the last two rows. On an FPGA, these fit in block RAM.
+- **3×3 window.** Nine registers slide across the image, so every cycle the circuit sees a pixel and its eight neighbors.
+- **No multipliers.** All the filter weights (1, 2, 4, 5) can be made with shifts and adds, so I didn't need any hardware multipliers. The blur and the Sobel filter also share some of the same sums.
+- **Four modes.** Identity, Gaussian blur, sharpen, and Sobel edge detection. For Sobel, I used \|Gx\| + \|Gy\| so there's no square root.
+- **Backpressure.** The input and output use a valid/ready handshake. If the next stage isn't ready for a pixel, the whole pipeline pauses and nothing gets lost.
 
-To test it, I wrote a **golden model** in Python with NumPy that computes the same filters directly from the kernel math, structured differently from the hardware on purpose. A testbench streams images through the simulated circuit, and a script compares every output pixel against the model.
+To check the design, I wrote a reference model in Python with NumPy. It does the same filters straight from the math, and I wrote it differently from the hardware on purpose, so the two wouldn't share the same mistakes. A testbench sends images through the simulated circuit, and a script compares every output pixel to the model.
 
 ## Successes and Failures
 
 <figure>
   <img src="{{ '/assets/img/terminal.png' | relative_url }}" alt="Terminal output: 360 of 360 tests passed, all 9 planted bugs caught, all four filter modes match">
-  <figcaption>Verification run from my project's test scripts</figcaption>
+  <figcaption>Test run from my project's scripts</figcaption>
 </figure>
 
-The hardest part was **timing, not math**. The second line buffer has to receive each pixel from the first buffer one clock *after* that pixel is read out, or the window quietly mixes up rows. Pixels on the edge of the image were another trap: a window that slides off the right edge must not wrap around into the next row. Bugs like these don't crash anything. They just produce a slightly wrong picture.
+The hardest part wasn't the math, it was the timing. The second line buffer has to get each pixel from the first buffer exactly one clock after it's read out. If that's off, the window mixes up rows. The edges of the image caused problems too: when the window reaches the right edge, it can't wrap around into the next row.
 
-That's why I didn't trust "it looks right." I built two layers of testing:
+None of these bugs crash anything. You just get a picture that's slightly wrong, which is easy to miss. So I didn't want to rely on it looking right, and I tested it in two ways:
 
-1. **Verification:** 360 tests over 5 image sizes, 9 test patterns (black, white, checkerboard, edges, impulse, random, and more), all 4 modes, and runs with random stalls on both handshakes. **All 360 pass, and 335,592 output pixels match the model bit for bit.**
-2. **Testing the tests:** a mutation script plants 9 realistic bugs one at a time (a wrong weight, a missing clamp, ignoring backpressure, an off-by-one buffer address) and checks that the test suite fails. **It catches all 9.**
+1. **Checking the output:** 360 tests across 5 image sizes, 9 test patterns (black, white, checkerboard, edges, impulse, random, and more), all 4 modes, plus runs with random stalls on both sides. All 360 pass, and all 335,592 output pixels match the model exactly.
+2. **Checking the tests:** A script adds 9 realistic bugs, one at a time (a wrong weight, a missing clamp, ignoring backpressure, a buffer address that's off by one) and checks that the tests fail. They caught all 9.
 
-The honest limitation: this project runs in **simulation only**. I haven't put it on a physical FPGA yet, and because I haven't run place-and-route, I don't claim a clock speed.
+The main limitation is that I've only run this in simulation. I haven't put it on a real FPGA yet, and since I haven't done place-and-route, I can't give an actual clock speed.
 
 ## The Outcome
 
 <figure>
   <img src="{{ '/assets/img/waveform.png' | relative_url }}" alt="Simulated waveform showing valid and ready signals, input pixels, and Sobel output pixels during stalls">
-  <figcaption>Waveform from my simulation trace: the output holds steady whenever the consumer stalls (red bands)</figcaption>
+  <figcaption>Waveform from my simulation: the output stays the same whenever the next stage stalls (red bands)</figcaption>
 </figure>
 
 | Measurement | Result |
 |---|---|
 | Throughput | 49,157 cycles for a 256×192 image (49,152 pixels), about **1.0001 cycles per pixel** |
-| Latency to first output | 519 cycles: two rows plus two pixels to fill the window, plus 5 pipeline stages |
-| Correctness | 360/360 tests, 335,592 pixels bit-exact |
+| Time to first output | 519 cycles: two rows plus two pixels to fill the window, plus 5 pipeline stages |
+| Correctness | 360/360 tests pass, 335,592 pixels match exactly |
 | Test quality | 9/9 planted bugs caught |
 | FPGA size estimate (iCE40, 256×256 frames) | 405 LUTs, 288 flip-flops, 2 block RAMs (Yosys 0.71 synthesis) |
 
-The whole filter fits in a small slice of an inexpensive FPGA, and it keeps up with a pixel stream with no slowdown beyond the pipeline fill.
+The whole filter uses only a small part of a cheap FPGA. Once the pipeline fills up, it keeps pace with the incoming pixels.
 
 ## ECE Skills Gained
 
-- **RTL design in Verilog:** pipelining, register timing, and fixed-point arithmetic with signed values and clamping.
-- **Hardware/memory trade-offs:** using line buffers instead of a frame buffer, and mapping memories to block RAM.
-- **Interface design:** valid/ready flow control, the same handshake style used in AXI-stream buses.
-- **Verification:** golden-model testing, randomized stall testing, and mutation testing to measure test quality.
-- **The EDA flow:** simulating with Icarus Verilog, reading waveforms, and synthesizing with Yosys to estimate FPGA resources.
+- **Verilog design:** pipelining, register timing, and fixed-point math with signed values and clamping.
+- **Memory trade-offs:** keeping a few rows instead of the whole image, and fitting that memory into block RAM.
+- **Interface design:** valid/ready handshaking, the same style used in AXI-Stream.
+- **Verification:** comparing against a reference model, testing with random stalls, and planting bugs to see how good my tests are.
+- **EDA tools:** simulating with Icarus Verilog, reading waveforms, and using Yosys to estimate FPGA resources.
 
 ## Final Thoughts
 
-This project changed how I think about "fast." In software, I optimize an algorithm. In hardware, the algorithm *is* the circuit, and every register, adder, and clock edge is a design decision. It strengthened my interest in the Systems & Architecture thread and in low-latency hardware.
+This project changed how I think about speed. In software, I make the algorithm faster. In hardware, the algorithm is the circuit, so every register, adder, and clock edge is a choice I have to make. It made me more interested in the Systems & Architecture side of ECE and in low-latency hardware.
 
-Next, I want to run it on a real **iCE40 FPGA board** with a camera input, run place-and-route to measure the actual clock speed, and add more filters such as a median filter.
+Next, I want to run it on a real iCE40 FPGA board with a camera, do place-and-route to get the real clock speed, and add more filters, like a median filter.
