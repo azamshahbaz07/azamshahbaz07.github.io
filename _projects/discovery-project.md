@@ -30,7 +30,7 @@ I wrote the design in Verilog as three modules, about 190 lines of RTL in total:
 - **Line buffers.** A 3×3 filter needs the pixels above the current one, but storing a whole image is expensive. I store only the **two previous rows**, in memories that synthesize to FPGA block RAM.
 - **3×3 window.** Nine registers slide across the image so that every cycle the circuit sees a full neighborhood of pixels.
 - **Math without multipliers.** Every kernel weight (1, 2, 4, 5) is built from shifts and adds, so the design needs no hardware multipliers. The Gaussian blur and Sobel edge detector share the same partial sums.
-- **Four modes.** Identity, Gaussian blur, sharpen, and Sobel edge detection (|Gx| + |Gy|, which avoids a square root).
+- **Four modes.** Identity, Gaussian blur, sharpen, and Sobel edge detection (\|Gx\| + \|Gy\|, which avoids a square root).
 - **Backpressure.** The input and output use a valid/ready handshake. If whatever reads the output isn't ready, the entire pipeline freezes and nothing is lost.
 
 To test it, I wrote a **golden model** in Python with NumPy that computes the same filters directly from the kernel math, structured differently from the hardware on purpose. A testbench streams images through the simulated circuit, and a script compares every output pixel against the model.
