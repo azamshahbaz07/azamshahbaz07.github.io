@@ -20,6 +20,10 @@ So for this project, I took one of those operations, a 3×3 image filter, and bu
 
 It also fits my ECE Roadmap. I want to work on low-latency hardware, and FPGA design was the biggest gap in my skills.
 
+## Progress Over the Semester
+
+My first pitch was a different project, but I switched to this one because it connected to my lab work and to the hardware skills I wanted to build. In September, I mostly learned the tools: writing Verilog, simulating it with Icarus Verilog, reading waveforms, and running Yosys. That took longer than I expected, which pushed most of the design work into October, when I built the line buffers, the sliding window, and the filter math. November was for testing and results: the Python reference model, the full test suite, planting bugs to check the tests, and the FPGA size estimate.
+
 ## The Process
 
 <figure>
@@ -89,6 +93,6 @@ The whole filter uses only a small part of a cheap FPGA. Once the pipeline fills
 
 ## Final Thoughts
 
-This project changed how I think about speed. In software, I make the algorithm faster. In hardware, the algorithm is the circuit, so every register, adder, and clock edge is a choice I have to make. It made me more interested in the Systems & Architecture side of ECE and in low-latency hardware.
+Overall, this project was a challenge. Learning the tools was slow at first, but by the end I had a working design that passes every test. It also changed how I think about speed. In software, I make the algorithm faster. In hardware, the algorithm is the circuit, so every register, adder, and clock edge is a choice I have to make. It made me more interested in the Systems & Architecture side of ECE and in low-latency hardware.
 
 Next, I want to run it on a real iCE40 FPGA board with a camera, do place-and-route to get the real clock speed, and add more filters, like a median filter.
